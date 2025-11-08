@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultra Tycoon Clicker</title>
+<style>
+body { font-family: 'Orbitron', sans-serif; margin:0;padding:0;overflow-x:hidden;
+background:linear-gradient(270deg,#0f2027,#203a43,#2c5364); background-size:600% 600%; animation:Gradient 15s ease infinite; color:#fff; text-align:center;}
+@keyframes Gradient {0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+h1 {font-size:3em;margin-top:20px;text-shadow:2px 2px #000;color:#00ffff;}
+#money{font-size:2.2em;margin-bottom:10px;text-shadow:0 0 10px #00ffdd;transition:all 0.3s;}
+#clicker{font-size:1.5em;padding:20px 40px;border-radius:20px;border:none;background:linear-gradient(45deg,#ff6b6b,#f06595);color:white;cursor:pointer;box-shadow:0 0 15px #ff6b6b;transition:all 0.1s ease-in-out;}
+#clicker:active{transform:scale(1.1);box-shadow:0 0 25px #ff6b6b;}
+.panel{margin:20px auto;background:rgba(0,0,0,0.5);border-radius:20px;padding:15px;width:90%;max-width:600px;box-shadow:0 0 15px #00ffff;transition:transform 0.3s;}
+.panel:hover{transform:translateY(-5px);}
+.toggleBtn{font-size:1.1em;padding:10px 20px;margin:10px;border-radius:12px;border:none;background:linear-gradient(45deg,#2193b0,#6dd5ed);color:#fff;cursor:pointer;transition:all 0.2s;}
+.toggleBtn:hover{transform:scale(1.05);}
+.panel h2{text-decoration:underline;margin-bottom:10px;color:#ffdd00;}
+#progressBarContainer{width:90%;max-width:600px;height:25px;background:#333;border-radius:15px;margin:10px auto;}
+#progressBar{height:100%;width:0%;background:linear-gradient(90deg,#ff6b6b,#f06595);border-radius:15px;transition:width 0.5s ease;}
+.upgrade,.houseUpgrade{width:100%;margin:8px 0;padding:12px;font-size:1.1em;border-radius:12px;border:none;background:linear-gradient(90deg,#f6d365,#fda085);color:#000;cursor:pointer;transition:all 0.2s;}
+.upgrade:hover,.houseUpgrade:hover{background:linear-gradient(90deg,#ffafbd,#ffc3a0);transform:scale(1.05);}
+.achievement{border-radius:12px;padding:10px;margin:5px auto;width:90%;max-width:400px;text-align:left;cursor:pointer;transition:all 0.3s;box-shadow:0 0 10px #000 inset;}
+#pixelHouseContainer{position:fixed;bottom:20px;right:20px;width:200px;height:200px;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);gap:2px;background:#222;border:2px solid #fff;box-shadow:0 0 20px #ff9800 inset;}
+.pixel{width:100%;height:100%;background:#ff9800;opacity:0;transition:opacity 0.3s;}
+#achievementPopup{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:linear-gradient(45deg,#ff9800,#ffd700);padding:15px 30px;border-radius:15px;font-size:1.3em;color:#000;display:none;animation:popupAnim 1s ease forwards;z-index:1000;}
+@keyframes popupAnim{0%{opacity:0;transform:translate(-50%,-50px);}50%{opacity:1;transform:translate(-50%,0);}100%{opacity:0;transform:translate(-50%,-50px);}}
+.floatingTip{position:fixed;bottom:220px;right:20px;background:rgba(0,0,0,0.7);padding:8px 12px;border-radius:10px;font-size:0.9em;color:#0ff;transition:opacity 1s;}
+</style>
+</head>
+<body>
+
+<h1>🚀 Ultra Tycoon Clicker</h1>
+<div id="money">$0</div>
+<div id="progressBarContainer"><div id="progressBar"></div></div>
+<button id="clicker">💰 Earn Money</button>
+
+<div class="panel">
+<button id="toggleShop" class="toggleBtn">Show Shop 🔽</button>
+<div id="shop" style="display:none;"><h2>Shop</h2><div id="upgrades"></div></div>
+</div>
+
+<div class="panel">
+<button id="toggleUpgradeHouse" class="toggleBtn">Show Upgrade House 🔽</button>
+<div id="upgradeHouse" style="display:none;"><h2>Upgrade House</h2><div id="houseUpgrades"></div></div>
+</div>
+
+<div class="panel">
+<button id="toggleAchievements" class="toggleBtn">Show Achievements 🔽</button>
+<div id="achievementsSection" style="display:none;"><h2>Achievements</h2><div id="achievementsList"></div></div>
+</div>
+
+<div class="panel">
+<button id="resetBtn" class="toggleBtn" style="background:linear-gradient(45deg,#ff4444,#ffaaaa)">Reset Game 🔄</button>
+</div>
+
+<div id="achievementPopup"></div>
+<div id="pixelHouseContainer"></div>
+<div id="floatingTip" class="floatingTip">Tip: Click to earn money!</div>
+
+<script>
+// ---------------- STATE ----------------
+let money = parseInt(localStorage.getItem('money')) || 0;
+let perClick = parseInt(localStorage.getItem('perClick')) || 1;
+let houseLevel = parseInt(localStorage.getItem('houseLevel')) || 0;
+let upgradesBought = JSON.parse(localStorage.getItem('upgradesBought')) || [];
+let achievementsUnlocked = JSON.parse(localStorage.getItem('achievementsUnlocked')) || [];
+let totalClicks = parseInt(localStorage.getItem('totalClicks')) || 0;
+const MAX_MONEY = 1000000;
+
+// ---------------- DOM ----------------
+const moneyDisplay = document.getElementById('money');
+const clicker = document.getElementById('clicker');
+const upgradesDiv = document.getElementById('upgrades');
+const houseUpgradesDiv = document.getElementById('houseUpgrades');
+const achievementsListDiv = document.getElementById('achievementsList');
+const shopDiv = document.getElementById('shop');
+const toggleShopBtn = document.getElementById('toggleShop');
+const upgradeHouseDiv = document.getElementById('upgradeHouse');
+const toggleUpgradeHouseBtn = document.getElementById('toggleUpgradeHouse');
+const achievementsSection = document.getElementById('achievementsSection');
+const toggleAchievementsBtn = document.getElementById('toggleAchievements');
+const pixelHouseContainer = document.getElementById('pixelHouseContainer');
+const progressBar = document.getElementById('progressBar');
+const resetBtn = document.getElementById('resetBtn');
+const achievementPopup = document.getElementById('achievementPopup');
+const floatingTip = document.getElementById('floatingTip');
+
+// ---------------- SHOP ----------------
+const shopUpgrades = [
+  {name:"+1 per click", cost:50, effect:()=>perClick++},
+  {name:"+5 per click", cost:250, effect:()=>perClick+=5},
+  {name:"x2 per click", cost:500, effect:()=>perClick*=2},
+  {name:"+10 per click", cost:1000, effect:()=>perClick+=10},
+  {name:"x3 per click", cost:2500, effect:()=>perClick*=3},
+  {name:"+20 per click", cost:5000, effect:()=>perClick+=20},
+  {name:"x4 per click", cost:10000, effect:()=>perClick*=4},
+  {name:"+50 per click", cost:20000, effect:()=>perClick+=50},
+  {name:"x5 per click", cost:50000, effect:()=>perClick*=5},
+  {name:"+100 per click", cost:100000, effect:()=>perClick+=100},
+  {name:"x6 per click", cost:200000, effect:()=>perClick*=6},
+  {name:"+200 per click", cost:400000, effect:()=>perClick+=200},
+  {name:"x7 per click", cost:600000, effect:()=>perClick*=7},
+  {name:"+500 per click", cost:800000, effect:()=>perClick+=500},
+  {name:"x8 per click", cost:1000000, effect:()=>perClick*=8},
+  {name:"+1000 per click", cost:2000000, effect:()=>perClick+=1000},
+  {name:"x9 per click", cost:5000000, effect:()=>perClick*=9},
+  {name:"+5000 per click", cost:10000000, effect:()=>perClick+=5000},
+  {name:"x10 per click", cost:50000000, effect:()=>perClick*=10},
+  {name:"+10000 per click", cost:100000000, effect:()=>perClick+=10000}
+];
+
+// ---------------- HOUSE ----------------
+const houseUpgrades = [
+  {name:"House Level 1", cost:100, effect:()=>houseLevel=1},
+  {name:"House Level 2", cost:500, effect:()=>houseLevel=2},
+  {name:"House Level 3", cost:1000, effect:()=>houseLevel=3},
+  {name:"House Level 4", cost:2500, effect:()=>houseLevel=4},
+  {name:"House Level 5", cost:5000, effect:()=>houseLevel=5},
+  {name:"House Level 6", cost:10000, effect:()=>houseLevel=6},
+  {name:"House Level 7", cost:25000, effect:()=>houseLevel=7},
+  {name:"House Level 8", cost:50000, effect:()=>houseLevel=8},
+  {name:"House Level 9", cost:100000, effect:()=>houseLevel=9},
+  {name:"House Level 10", cost:250000, effect:()=>houseLevel=10}
+];
+
+// ---------------- ACHIEVEMENTS ----------------
+const achievements = [
+  {name:"First Click","desc":"Click once","check":()=>totalClicks>=1},
+  {name:"Novice Clicker","desc":"Click 50 times","check":()=>totalClicks>=50},
+  {name:"Rich","desc":"Reach $1000","check":()=>money>=1000},
+  {name:"Wealthy","desc":"Reach $10000","check":()=>money>=10000},
+  {name:"Millionaire","desc":"Reach $1,000,000","check":()=>money>=MAX_MONEY},
+  {name:"House Builder","desc":"Upgrade House to Level 1","check":()=>houseLevel>=1},
+  {name:"House Architect","desc":"Upgrade House to Level 5","check":()=>houseLevel>=5},
+  {name:"House Master","desc":"Upgrade House to Level 10","check":()=>houseLevel>=10},
+  {name:"Click Master","desc":"Click 500 times","check":()=>totalClicks>=500},
+  {name:"Click Legend","desc":"Click 1000 times","check":()=>totalClicks>=1000},
+  {name:"Upgrader","desc":"Buy 5 shop upgrades","check":()=>upgradesBought.length>=5},
+  {name:"Super Upgrader","desc":"Buy all shop upgrades","check":()=>upgradesBought.length>=shopUpgrades.length},
+  {name:"Persistent","desc":"Play the game for a while","check":()=>totalClicks>=100},
+  {name:"Pixel Novice","desc":"Upgrade House Level 1","check":()=>houseLevel>=1},
+  {name:"Pixel Expert","desc":"Upgrade House Level 5","check":()=>houseLevel>=5},
+  {name:"Pixel Master","desc":"Upgrade House Level 10","check":()=>houseLevel>=10},
+  {name:"Click Addict","desc":"Click 250 times","check":()=>totalClicks>=250},
+  {name:"Money Magnet","desc":"Reach $50000","check":()=>money>=50000},
+  {name:"Super Wealthy","desc":"Reach $100000","check":()=>money>=100000},
+  {name:"Ultimate Tycoon","desc":"Complete everything","check":()=>money>=MAX_MONEY && houseLevel===10}
+];
+
+// ---------------- FUNCTIONS ----------------
+function updateDisplay(){
+  if(money>MAX_MONEY) money=MAX_MONEY;
+  moneyDisplay.textContent='$'+Math.floor(money);
+  progressBar.style.width=Math.min(money/MAX_MONEY*100,100)+'%';
+  renderShop();
+  renderHouseUpgrades();
+  renderAchievements();
+  renderPixelHouse();
+  save();
+}
+
+function renderShop(){
+  upgradesDiv.innerHTML='';
+  shopUpgrades.forEach((up,i)=>{
+    const btn=document.createElement('button');
+    btn.className='upgrade';
+    btn.textContent=`${up.name} - $${up.cost}`;
+    btn.onclick=()=>{
+      if(money>=up.cost){
+        money-=up.cost;
+        up.effect();
+        upgradesBought.push(i);
+        showFloatingTip(`Bought ${up.name}!`);
+        updateDisplay();
+      }else{showFloatingTip('Not enough money!');}
+    };
+    upgradesDiv.appendChild(btn);
+  });
+}
+
+function renderHouseUpgrades(){
+  houseUpgradesDiv.innerHTML='';
+  houseUpgrades.forEach((up,i)=>{
+    const btn=document.createElement('button');
+    btn.className='houseUpgrade';
+    btn.textContent=`${up.name} - $${up.cost}`;
+    btn.onclick=()=>{
+      if(money>=up.cost && houseLevel<=i){
+        money-=up.cost;
+        up.effect();
+        showFloatingTip(`House upgraded to level ${houseLevel}`);
+        updateDisplay();
+      }else{showFloatingTip('Cannot upgrade yet!');}
+    };
+    houseUpgradesDiv.appendChild(btn);
+  });
+}
+
+function renderAchievements(){
+  achievementsListDiv.innerHTML='';
+  achievements.forEach((ach,i)=>{
+    const div=document.createElement('div');
+    div.className='achievement';
+
+    if(!achievementsUnlocked.includes(i) && ach.check()){
+      achievementsUnlocked.push(i);
+      showAchievementPopup(`Achievement Unlocked: ${ach.name}`);
+    }
+
+    if(achievementsUnlocked.includes(i)){
+      div.style.background='linear-gradient(45deg,#4caf50,#00ff95)'; // green
+    } else {
+      div.style.background='linear-gradient(45deg,#555,#888)'; // gray
+    }
+
+    div.innerHTML=`<b>${ach.name}</b>: ${ach.desc}`;
+    achievementsListDiv.appendChild(div);
+  });
+}
+
+function renderPixelHouse(){
+  pixelHouseContainer.innerHTML='';
+  for(let i=0;i<houseLevel*houseLevel;i++){
+    const pixel=document.createElement('div');
+    pixel.className='pixel';
+    pixel.style.opacity=1;
+    pixelHouseContainer.appendChild(pixel);
+  }
+}
+
+// ---------------- ACHIEVEMENT POPUP ----------------
+function showAchievementPopup(text){
+  achievementPopup.textContent=text;
+  achievementPopup.style.display='block';
+  setTimeout(()=>achievementPopup.style.display='none',1500);
+}
+
+// ---------------- FLOATING TIP ----------------
+function showFloatingTip(text){
+  floatingTip.textContent=text;
+  floatingTip.style.opacity=1;
+  setTimeout(()=>floatingTip.style.opacity=0,1500);
+}
+
+// ---------------- CLICKER ----------------
+clicker.onclick=()=>{
+  money+=perClick;
+  totalClicks++;
+  updateDisplay();
+};
+
+// ---------------- TOGGLE ----------------
+toggleShopBtn.onclick = () => {shopDiv.style.display = shopDiv.style.display==='none'?'block':'none'; toggleShopBtn.textContent=shopDiv.style.display==='none'?'Show Shop 🔽':'Hide Shop 🔼';};
+toggleUpgradeHouseBtn.onclick = () => {upgradeHouseDiv.style.display = upgradeHouseDiv.style.display==='none'?'block':'none'; toggleUpgradeHouseBtn.textContent=upgradeHouseDiv.style.display==='none'?'Show Upgrade House 🔽':'Hide Upgrade House 🔼';};
+toggleAchievementsBtn.onclick = () => {achievementsSection.style.display = achievementsSection.style.display==='none'?'block':'none'; toggleAchievementsBtn.textContent=achievementsSection.style.display==='none'?'Show Achievements 🔽':'Hide Achievements 🔼';};
+
+// ---------------- RESET ----------------
+resetBtn.onclick = ()=>{if(confirm("Reset game?")){localStorage.clear(); location.reload();}};
+
+// ---------------- SAVE ----------------
+function save(){
+  localStorage.setItem('money',money);
+  localStorage.setItem('perClick',perClick);
+  localStorage.setItem('houseLevel',houseLevel);
+  localStorage.setItem('upgradesBought',JSON.stringify(upgradesBought));
+  localStorage.setItem('achievementsUnlocked',JSON.stringify(achievementsUnlocked));
+  localStorage.setItem('totalClicks',totalClicks);
+}
+
+// ---------------- INIT ----------------
+updateDisplay();
+</script>
+</body>
+</html>
